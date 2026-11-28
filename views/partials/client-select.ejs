@@ -1,0 +1,35 @@
+<%#
+  Client picker, grouped by the business each client bills from (once there is more than one business).
+  Locals: clients ([{ id, name, business_id, currency? }]), selected (client id), placeholder (optional
+  first option text), attrs (extra attributes string), focusBusiness ('main' | id: list that group first).
+%>
+<%
+  const sel = Number(typeof selected !== 'undefined' ? selected : 0);
+  const extra = typeof attrs !== 'undefined' ? attrs : '';
+  const ph = typeof placeholder !== 'undefined' ? placeholder : '';
+  const keyOf = (c) => (c.business_id ? String(c.business_id) : 'main');
+  const focus = typeof focusBusiness !== 'undefined' && focusBusiness ? String(focusBusiness) : '';
+  let groups = [];
+  if (multiBusiness) {
+    groups = businessChoices.map((b) => ({ key: b.primary ? 'main' : String(b.id), name: b.name, clients: [] }));
+    const byKey = new Map(groups.map((g) => [g.key, g]));
+    for (const c of clients) {
+      let g = byKey.get(keyOf(c));
+      if (!g) { g = { key: keyOf(c), name: 'Archived business', clients: [] }; byKey.set(g.key, g); groups.push(g); }
+      g.clients.push(c);
+    }
+    groups = groups.filter((g) => g.clients.length);
+    if (focus) groups.sort((a, b) => (a.key === focus ? -1 : b.key === focus ? 1 : 0));
+  }
+  const opt = (c) => `<option value="${c.id}" data-business="${keyOf(c)}"${c.currency ? ` data-currency="${c.currency}"` : ''}${c.id === sel ? ' selected' : ''}>${u.escapeHtml(c.name)}${c.currency && typeof showCurrency !== 'undefined' && showCurrency ? ` (${c.currency})` : ''}</option>`;
+%>
+<select name="client_id" <%- extra %> <%- multiBusiness ? 'data-client-picker' : '' %>>
+  <% if (ph) { %><option value=""><%= ph %></option><% } %>
+  <% if (multiBusiness) { %>
+    <% for (const g of groups) { %>
+      <optgroup label="<%= g.name %>'s clients" data-group="<%= g.key %>"><%- g.clients.map(opt).join('') %></optgroup>
+    <% } %>
+  <% } else { %>
+    <%- clients.map(opt).join('') %>
+  <% } %>
+</select>

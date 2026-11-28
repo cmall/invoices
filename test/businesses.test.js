@@ -196,3 +196,47 @@ test('archiving hides a business from choices but keeps its invoices', async () 
   assert.doesNotMatch(await (await req('GET', '/invoices/new')).text(), /Bill from/);
   assert.strictEqual((await req('GET', `/invoices/${invId}`)).status, 200);
 });
+
+test('client list, projects and pickers are separated by business', async () => {
+  const db = require('../src/db');
+  // Restore the business archived by the previous test and give each person a client.
+  await req('POST', `/businesses/${bizId}/archive`, {});
+  db.prepare("INSERT INTO clients (name, currency) VALUES ('Main Only Co', 'CAD')").run();
+  const sideClient = db.prepare("SELECT id FROM clients WHERE name = 'Side Client'").get().id;
+  db.prepare("INSERT INTO projects (client_id, name) VALUES (?, 'Side Project')").run(sideClient);
+
+  let html = await (await req('GET', `/clients?business=${bizId}`)).text();
+  assert.match(html, /Side Client/);
+  assert.doesNotMatch(html, /Main Only Co/);
+  assert.match(html, /Clients billed by <strong>Side Gig Ltd<\/strong>/);
+  assert.match(html, new RegExp(`/clients/new\\?business=${bizId}`));
+
+  html = await (await req('GET', '/clients?business=main')).text();
+  assert.match(html, /Main Only Co/);
+  assert.doesNotMatch(html, /Side Client/);
+
+  html = await (await req('GET', '/clients')).text();
+  assert.match(html, /Billed by/);
+  assert.match(html, /Main Only Co/);
+  assert.match(html, /Side Client/);
+
+  // Unknown business ids fall back to showing everyone.
+  html = await (await req('GET', '/clients?business=9999')).text();
+  assert.match(html, /Main Only Co/);
+
+  html = await (await req('GET', `/projects?business=${bizId}`)).text();
+  assert.match(html, /Side Project/);
+  html = await (await req('GET', '/projects?business=main')).text();
+  assert.doesNotMatch(html, /Side Project/);
+
+  // New client form remembers the business you were looking at.
+  html = await (await req('GET', `/clients/new?business=${bizId}`)).text();
+  assert.match(html, new RegExp(`<option value="${bizId}" selected>`));
+
+  // New invoice: Bill from preselected, that person's clients grouped first.
+  html = await (await req('GET', `/invoices/new?business=${bizId}`)).text();
+  assert.match(html, new RegExp(`<option value="${bizId}" selected>Side Gig Ltd`));
+  const groups = [...html.matchAll(/<optgroup label="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepStrictEqual(groups, ["Side Gig Ltd's clients", "Main Studio's clients"]);
+  assert.match(html, /data-client-picker/);
+});

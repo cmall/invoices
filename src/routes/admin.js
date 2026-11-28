@@ -69,6 +69,19 @@ router.use((req, res, next) => {
   next();
 });
 
+// ?business= filter value: '' (all), 'main', or the id of an existing business (as a string).
+function businessFilter(v) {
+  if (v === 'main') return 'main';
+  return businesses.get(Number(v)) ? String(Number(v)) : '';
+}
+
+// SQL condition for clients (alias c) belonging to a business filter.
+function clientBusinessWhere(filter) {
+  if (filter === 'main') return { sql: ' AND c.business_id IS NULL', params: [] };
+  if (filter) return { sql: ' AND c.business_id = ?', params: [Number(filter)] };
+  return { sql: '', params: [] };
+}
+
 // Form value -> business id: 'main' = main business (null), a number = that business,
 // blank/absent = undefined (keep the default, e.g. the client's business).
 function businessField(v) {
@@ -146,22 +159,28 @@ function clientFromBody(b) {
 
 router.get('/clients', (req, res) => {
   const showArchived = req.query.archived === '1';
+  const business = businessFilter(req.query.business);
+  const bw = clientBusinessWhere(business);
   const clients = db
     .prepare(
       `SELECT c.*,
          (SELECT COUNT(*) FROM documents d WHERE d.client_id = c.id AND d.kind = 'invoice') AS invoice_count,
          (SELECT COALESCE(SUM(total_cents - paid_cents), 0) FROM documents d
             WHERE d.client_id = c.id AND d.kind = 'invoice' AND d.status IN ('sent','partial')) AS balance_cents
-       FROM clients c WHERE c.archived = ? ORDER BY c.name COLLATE NOCASE`,
+       FROM clients c WHERE c.archived = ?${bw.sql} ORDER BY c.name COLLATE NOCASE`,
     )
-    .all(showArchived ? 1 : 0);
-  res.render('clients/index', { title: 'Clients', clients, showArchived });
+    .all(showArchived ? 1 : 0, ...bw.params);
+  res.render('clients/index', { title: 'Clients', clients, showArchived, business });
 });
 
 router.get('/clients/new', (req, res) => {
   res.render('clients/form', {
     title: 'New client',
-    client: { currency: settings.get('default_currency'), default_tax_ids: '[]' },
+    client: {
+      currency: settings.get('default_currency'),
+      default_tax_ids: '[]',
+      business_id: businessFilter(req.query.business) === 'main' ? null : Number(businessFilter(req.query.business)) || null,
+    },
     taxRates: taxRates(),
     currencies: CURRENCIES,
   });
@@ -257,14 +276,17 @@ function loadProject(req, res, next) {
 }
 
 router.get('/projects', (req, res) => {
+  const business = businessFilter(req.query.business);
+  const bw = clientBusinessWhere(business);
   const projects = db
     .prepare(
-      `SELECT p.*, c.name AS client_name, c.currency FROM projects p JOIN clients c ON c.id = p.client_id
+      `SELECT p.*, c.name AS client_name, c.currency, c.business_id FROM projects p JOIN clients c ON c.id = p.client_id
+       WHERE 1 = 1${bw.sql}
        ORDER BY p.archived, c.name COLLATE NOCASE, p.name COLLATE NOCASE`,
     )
-    .all();
-  const clients = db.prepare('SELECT id, name FROM clients WHERE archived = 0 ORDER BY name COLLATE NOCASE').all();
-  res.render('projects/index', { title: 'Projects', projects, clients });
+    .all(...bw.params);
+  const clients = db.prepare('SELECT id, name, business_id FROM clients WHERE archived = 0 ORDER BY name COLLATE NOCASE').all();
+  res.render('projects/index', { title: 'Projects', projects, clients, business });
 });
 
 router.post('/projects', (req, res) => {
@@ -281,7 +303,7 @@ router.post('/projects', (req, res) => {
 });
 
 router.get('/projects/:id/edit', loadProject, (req, res) => {
-  const clients = db.prepare('SELECT id, name FROM clients ORDER BY name COLLATE NOCASE').all();
+  const clients = db.prepare('SELECT id, name, business_id FROM clients ORDER BY name COLLATE NOCASE').all();
   res.render('projects/form', { title: `Edit ${req.project.name}`, project: req.project, clients });
 });
 
@@ -357,7 +379,7 @@ function documentRoutes(kind) {
       status: String(req.query.status || ''),
       year: /^\d{4}$/.test(req.query.year || '') ? req.query.year : '',
       client_id: Number(req.query.client_id) || '',
-      business: String(req.query.business || ''),
+      business: businessFilter(req.query.business),
       q: String(req.query.q || '').trim(),
     };
     const docs = documents.listDocuments(kind, filters);
@@ -369,13 +391,21 @@ function documentRoutes(kind) {
       totals[d.currency].balance += kind === 'invoice' ? d.balance_cents : 0;
     }
     const years = db.prepare('SELECT DISTINCT substr(issue_date,1,4) AS y FROM documents WHERE kind = ? ORDER BY y DESC').all(kind).map((r) => r.y);
-    const clients = db.prepare('SELECT id, name FROM clients ORDER BY name COLLATE NOCASE').all();
+    const clients = db.prepare('SELECT id, name, business_id FROM clients ORDER BY name COLLATE NOCASE').all();
     res.render('documents/index', { title: plural, kind, base, label, plural, docs, filters, years, clients, totals });
   });
 
   router.get(`${base}/new`, (req, res) => {
     const clients = db.prepare('SELECT * FROM clients WHERE archived = 0 ORDER BY name COLLATE NOCASE').all();
-    res.render('documents/new', { title: `New ${label.toLowerCase()}`, kind, base, label, clients, clientId: Number(req.query.client_id) || '' });
+    res.render('documents/new', {
+      title: `New ${label.toLowerCase()}`,
+      kind,
+      base,
+      label,
+      clients,
+      clientId: Number(req.query.client_id) || '',
+      business: businessFilter(req.query.business),
+    });
   });
 
   router.post(base, (req, res) => {
@@ -416,7 +446,7 @@ function documentRoutes(kind) {
       kind,
       base,
       label,
-      clients: db.prepare('SELECT id, name, currency FROM clients WHERE archived = 0 OR id = ? ORDER BY name COLLATE NOCASE').all(req.doc.client_id),
+      clients: db.prepare('SELECT id, name, currency, business_id FROM clients WHERE archived = 0 OR id = ? ORDER BY name COLLATE NOCASE').all(req.doc.client_id),
       projects: activeProjects(),
       taxRates: taxRates(),
       currencies: CURRENCIES,
@@ -718,7 +748,7 @@ function profileFormLocals(profile, title) {
   return {
     title,
     profile,
-    clients: db.prepare('SELECT id, name, currency FROM clients WHERE archived = 0 OR id = ? ORDER BY name COLLATE NOCASE').all(profile.client_id || 0),
+    clients: db.prepare('SELECT id, name, currency, business_id FROM clients WHERE archived = 0 OR id = ? ORDER BY name COLLATE NOCASE').all(profile.client_id || 0),
     projects: activeProjects(),
     taxRates: taxRates(),
     currencies: CURRENCIES,

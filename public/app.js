@@ -108,6 +108,31 @@
     sync();
   });
 
+  // Client pickers grouped by business: list the chosen "Bill from" business's clients first.
+  document.querySelectorAll('[data-client-picker]').forEach(function (picker) {
+    var form = picker.form;
+    var bizSelect = form && form.querySelector('select[name=business_id]');
+    if (!bizSelect) return;
+    var reorder = function () {
+      var key = bizSelect.value;
+      if (!key) return; // "Client's default": keep the normal order
+      var group = picker.querySelector('optgroup[data-group="' + key + '"]');
+      var first = picker.querySelector('optgroup');
+      if (group && first && group !== first) picker.insertBefore(group, first);
+    };
+    bizSelect.addEventListener('change', reorder);
+    reorder();
+    // Choosing a client while "Client's default" is selected shows whose client it is.
+    picker.addEventListener('change', function () {
+      var opt = picker.options[picker.selectedIndex];
+      if (!opt || !opt.getAttribute('data-business') || bizSelect.value) return;
+      var hint = form.querySelector('[data-bill-hint]');
+      if (!hint) return;
+      var b = bizSelect.querySelector('option[value="' + opt.getAttribute('data-business') + '"]');
+      hint.textContent = b ? 'Will be billed by ' + b.textContent.replace(' (main)', '') : '';
+    });
+  });
+
   // Auto-submit file inputs (logo upload).
   document.querySelectorAll('[data-autosubmit]').forEach(function (input) {
     input.addEventListener('change', function () { if (input.files.length) input.form.submit(); });
