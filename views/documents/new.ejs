@@ -5,13 +5,11 @@
 <% } else { %>
 <form method="post" action="<%= base %>" class="card form-grid narrow-form">
   <%- include('../partials/csrf') %>
+  <%- include('../partials/business-select', { selected: business === '' ? undefined : (business === 'main' ? null : Number(business)), clientDefault: true, cls: 'span-2' }) %>
   <label class="span-2">Client
-    <select name="client_id" required autofocus>
-      <option value="">Choose a client…</option>
-      <% for (const c of clients) { %><option value="<%= c.id %>" <%= c.id === clientId ? 'selected' : '' %>><%= c.name %> (<%= c.currency %>)</option><% } %>
-    </select>
+    <%- include('../partials/client-select', { clients, selected: clientId, placeholder: 'Choose a client…', attrs: 'required autofocus', focusBusiness: business, showCurrency: true }) %>
+    <% if (multiBusiness) { %><span class="hint" data-bill-hint></span><% } %>
   </label>
-  <%- include('../partials/business-select', { selected: undefined, clientDefault: true, cls: 'span-2' }) %>
   <label class="span-2">Subject <span class="hint">optional, e.g. "Website redesign – phase 2"</span><input name="subject"></label>
   <div class="span-2 actions"><button class="btn primary">Create <%= label.toLowerCase() %></button></div>
 </form>

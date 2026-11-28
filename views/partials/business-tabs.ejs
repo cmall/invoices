@@ -1,0 +1,9 @@
+<%# Business filter tabs for list pages. Locals: business ('' | 'main' | id), basePath, extra (query string to keep) %>
+<% if (multiBusiness) { const keep = typeof extra !== 'undefined' && extra ? `&${extra}` : ''; %>
+<nav class="biz-tabs" aria-label="Filter by business">
+  <a href="<%= basePath %><%= keep ? `?${keep.slice(1)}` : '' %>" class="<%= !business ? 'active' : '' %>">Everyone</a>
+  <% for (const b of businessChoices) { const val = b.primary ? 'main' : String(b.id); %>
+    <a href="<%= basePath %>?business=<%= val %><%= keep %>" class="<%= business === val ? 'active' : '' %>"><%= b.name %></a>
+  <% } %>
+</nav>
+<% } %>

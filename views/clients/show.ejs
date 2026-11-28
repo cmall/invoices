@@ -17,6 +17,7 @@
       <dt>Contact</dt><dd><%= client.contact_name || '—' %></dd>
       <dt>Email</dt><dd><%= client.email || '—' %><% if (client.cc_emails) { %><br><span class="muted">cc <%= client.cc_emails %></span><% } %></dd>
       <dt>Address</dt><dd class="pre"><%= client.address || '—' %></dd>
+      <% if (multiBusiness) { %><dt>Billed by</dt><dd><span class="who-pill"><%= (businessChoices.find((b) => (client.business_id ? b.id === client.business_id : b.primary)) || { name: 'Archived business' }).name %></span></dd><% } %>
       <dt>Currency</dt><dd><%= client.currency %></dd>
       <dt>Terms</dt><dd><%= client.payment_terms_days ?? s.payment_terms_days %> days</dd>
       <dt>Taxes</dt><dd><%= taxRates.filter(t => taxIds.includes(t.id)).map(t => `${t.name} ${u.formatRate(t.rate)}`).join(', ') || 'None' %></dd>

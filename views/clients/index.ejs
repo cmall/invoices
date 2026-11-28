@@ -1,21 +1,34 @@
 <%- include('../partials/head') %>
+<%
+  const bizName = (id) => (businessChoices.find((b) => (id ? b.id === id : b.primary)) || { name: 'Archived business' }).name;
+  const q = (extra) => { const p = new URLSearchParams(); if (business) p.set('business', business); for (const [k, v] of Object.entries(extra)) if (v) p.set(k, v); const s = p.toString(); return s ? `?${s}` : ''; };
+  const scopeName = business ? bizName(business === 'main' ? null : Number(business)) : '';
+%>
 <div class="page-head">
-  <h1>Clients</h1>
+  <div>
+    <h1>Clients</h1>
+    <% if (scopeName) { %><p class="muted">Clients billed by <strong><%= scopeName %></strong> by default</p><% } %>
+  </div>
   <div class="actions">
-    <a class="btn" href="/clients<%= showArchived ? '' : '?archived=1' %>"><%= showArchived ? 'Show active' : 'Show archived' %></a>
-    <a class="btn primary" href="/clients/new">New client</a>
+    <a class="btn" href="/clients<%= q({ archived: showArchived ? '' : '1' }) %>"><%= showArchived ? 'Show active' : 'Show archived' %></a>
+    <a class="btn primary" href="/clients/new<%= q({}) %>"><%- include('../partials/icon', { name: 'plus' }) %> New client</a>
   </div>
 </div>
+<%- include('../partials/business-tabs', { business, basePath: '/clients', extra: showArchived ? 'archived=1' : '' }) %>
 <% if (!clients.length) { %>
-  <div class="card empty"><p><%= showArchived ? 'No archived clients.' : 'No clients yet.' %></p><% if (!showArchived) { %><a class="btn primary" href="/clients/new">Add your first client</a><% } %></div>
+  <div class="card empty">
+    <p><%= showArchived ? 'No archived clients.' : scopeName ? `No clients for ${scopeName} yet.` : 'No clients yet.' %></p>
+    <% if (!showArchived) { %><a class="btn primary" href="/clients/new<%= q({}) %>">Add <%= scopeName ? `a client for ${scopeName}` : 'your first client' %></a><% } %>
+  </div>
 <% } else { %>
 <table class="table">
-  <thead><tr><th>Name</th><th>Contact</th><th>Currency</th><th class="num">Invoices</th><th class="num">Outstanding</th></tr></thead>
+  <thead><tr><th>Name</th><th>Contact</th><% if (multiBusiness && !business) { %><th>Billed by</th><% } %><th>Currency</th><th class="num">Invoices</th><th class="num">Outstanding</th></tr></thead>
   <tbody>
   <% for (const c of clients) { %>
     <tr>
       <td><a href="/clients/<%= c.id %>"><strong><%= c.name %></strong></a></td>
       <td><%= c.contact_name %><% if (c.email) { %> <span class="muted"><%= c.email %></span><% } %></td>
+      <% if (multiBusiness && !business) { %><td><span class="who-pill"><%= bizName(c.business_id) %></span></td><% } %>
       <td><%= c.currency %></td>
       <td class="num"><%= c.invoice_count %></td>
       <td class="num"><%= c.balance_cents ? u.formatMoney(c.balance_cents, c.currency) : '—' %></td>

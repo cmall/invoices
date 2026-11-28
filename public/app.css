@@ -583,6 +583,13 @@ h2 .icon { color: var(--accent-text); margin-right: 4px; vertical-align: -3px; }
 .receipt-sent { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; color: var(--ok); font-weight: 560; }
 .receipt-actions { display: flex; gap: 6px; margin-left: auto; }
 
+/* ---------- Business filters ---------- */
+.biz-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: -8px 0 16px; padding: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; width: fit-content; max-width: 100%; }
+.biz-tabs a { padding: 6px 14px; border-radius: 9px; text-decoration: none; color: var(--muted); font-weight: 560; font-size: 0.88rem; }
+.biz-tabs a:hover { color: var(--text); }
+.biz-tabs a.active { background: var(--surface); color: var(--accent-text); box-shadow: var(--shadow-sm); }
+.who-pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; background: var(--tint); color: var(--accent-text); white-space: nowrap; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
   .hero-grid { grid-template-columns: 1fr; }

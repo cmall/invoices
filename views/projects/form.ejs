@@ -4,9 +4,7 @@
   <%- include('../partials/csrf') %>
   <label class="span-2">Name <input name="name" value="<%= project.name %>" required></label>
   <label>Client
-    <select name="client_id">
-      <% for (const c of clients) { %><option value="<%= c.id %>" <%= c.id === project.client_id ? 'selected' : '' %>><%= c.name %></option><% } %>
-    </select>
+    <%- include('../partials/client-select', { clients, selected: project.client_id }) %>
   </label>
   <label>Code <input name="code" value="<%= project.code %>"></label>
   <label>Hourly rate <input name="hourly_rate" inputmode="decimal" value="<%= u.centsToInput(project.hourly_rate_cents) %>"></label>

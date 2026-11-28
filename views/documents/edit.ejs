@@ -20,9 +20,7 @@
 
   <div class="card form-grid cols-4">
     <label class="span-2">Client
-      <select name="client_id" data-client-select>
-        <% for (const c of clients) { %><option value="<%= c.id %>" <%= c.id === doc.client_id ? 'selected' : '' %>><%= c.name %></option><% } %>
-      </select>
+      <%- include('../partials/client-select', { clients, selected: doc.client_id, attrs: 'data-client-select', focusBusiness: doc.business_id ? String(doc.business_id) : 'main' }) %>
     </label>
     <label><%= label %> number <input name="number" value="<%= doc.number %>" required></label>
     <label>Currency

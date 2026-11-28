@@ -1,7 +1,7 @@
 <%- include('../partials/head') %>
 <div class="page-head">
   <h1><%= plural %></h1>
-  <div class="actions"><a class="btn primary" href="<%= base %>/new">New <%= label.toLowerCase() %></a></div>
+  <div class="actions"><a class="btn primary" href="<%= base %>/new<%= filters.business ? `?business=${filters.business}` : '' %>">New <%= label.toLowerCase() %></a></div>
 </div>
 <form method="get" class="filters">
   <input type="search" name="q" value="<%= filters.q %>" placeholder="Search number, subject, client">
@@ -10,10 +10,7 @@
     <% const statuses = kind === 'invoice' ? ['draft','outstanding','overdue','partial','paid','void'] : ['draft','sent','accepted','declined','invoiced']; %>
     <% for (const st of statuses) { %><option value="<%= st %>" <%= filters.status === st ? 'selected' : '' %>><%= st %></option><% } %>
   </select>
-  <select name="client_id">
-    <option value="">All clients</option>
-    <% for (const c of clients) { %><option value="<%= c.id %>" <%= Number(filters.client_id) === c.id ? 'selected' : '' %>><%= c.name %></option><% } %>
-  </select>
+  <%- include('../partials/client-select', { clients, selected: Number(filters.client_id) || 0, placeholder: 'All clients', focusBusiness: filters.business }) %>
   <% if (multiBusiness) { %>
   <select name="business">
     <option value="">All businesses</option>
